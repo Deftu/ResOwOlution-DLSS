@@ -1,0 +1,10 @@
+.gradle
+build
+native/build
+run
+.idea
+.vscode
+*.iml
+.kotlin
+.DS_Store
+Thumbs.db

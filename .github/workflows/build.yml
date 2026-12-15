@@ -1,0 +1,61 @@
+name: Build
+
+on:
+  push:
+    branches: '*'
+    paths-ignore:
+      - 'README.md'
+      - 'LICENSE.md'
+      - '.gitignore'
+  pull_request:
+    branches: '*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: "Build"
+    runs-on: "windows-latest"
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Cache DLSS SDK
+        uses: actions/cache@v5
+        with:
+          path: native/build/sdk
+          key: dlss-sdk-${{ hashFiles('native/cmake/FetchDlss.cmake') }}
+
+      - name: Build add-on
+        run: ./gradlew build
+
+      - name: Check add-on jar
+        run: |
+          entries="$("$JAVA_HOME/bin/jar" tf build/libs/resowolution-dlss-*.jar)"
+          grep -qx 'fabric.mod.json' <<< "$entries"
+          grep -qx 'natives/windows-x64/resowolution_dlss.dll' <<< "$entries"
+          grep -qx 'NVIDIA-DLSS-LICENSE.txt' <<< "$entries"
+
+      - name: Upload add-on jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: resowolution-dlss
+          path: build/libs/*.jar
+          if-no-files-found: error
