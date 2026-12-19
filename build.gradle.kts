@@ -2,7 +2,7 @@ import org.gradle.internal.os.OperatingSystem
 
 plugins {
     base
-    id("me.modmuss50.mod-publish-plugin") version "2.2.0"
+    id("org.polyfrost.release") version "0.1.0-SNAPSHOT"
 }
 
 val modId = property("mod.id").toString()
@@ -66,45 +66,16 @@ tasks.assemble {
     dependsOn(jar)
 }
 
-val modrinthId = findProperty("publish.modrinth")?.toString()?.takeIf { it.isNotBlank() }
-val modrinthToken = findProperty("modrinth.token")?.toString()?.takeIf { it.isNotBlank() }
-val curseforgeId = findProperty("publish.curseforge")?.toString()?.takeIf { it.isNotBlank() }
-val curseforgeToken = findProperty("curseforge.token")?.toString()?.takeIf { it.isNotBlank() }
 val publishVersions = property("publish.minecraft").toString().split(",").map { it.trim() }
 
-fun changelogSection(): String {
-    val lines = file("CHANGELOG.md").readLines()
-    val start = lines.indexOfFirst { it.startsWith("## [$modVersion]") }
-    check(start >= 0) { "CHANGELOG.md has no `## [$modVersion]` section." }
-    val end = (start + 1 until lines.size).firstOrNull { lines[it].startsWith("## ") } ?: lines.size
-    return lines.subList(start + 1, end).joinToString("\n").trim()
-}
-
-publishMods {
-    file = jar.flatMap { it.archiveFile }
-    displayName = modVersion
-    version = "v$modVersion"
-    changelog = providers.provider { changelogSection() }
-    type = when {
-        "beta" in modVersion -> BETA
-        "alpha" in modVersion -> ALPHA
-        else -> STABLE
-    }
-    modLoaders.add("fabric")
-    dryRun = modrinthId == null || modrinthToken == null || curseforgeId == null || curseforgeToken == null
-
-    modrinth {
-        projectId = modrinthId.orEmpty()
-        accessToken = modrinthToken.orEmpty()
-        minecraftVersions.addAll(publishVersions)
-        requires("resowolution")
-    }
-
-    curseforge {
-        projectId = curseforgeId.orEmpty()
-        accessToken = curseforgeToken.orEmpty()
-        minecraftVersions.addAll(publishVersions)
-        client = true
-        requires("resowolution")
+polyfrost {
+    publishing {
+        file = jar.flatMap { it.archiveFile }
+        loader = "fabric"
+        fabricApi = false
+        versionNumber = "{version}"
+        minecraftVersions(*publishVersions.toTypedArray())
+        modrinth { requires("resowolution") }
+        curseforge { requires("resowolution") }
     }
 }
